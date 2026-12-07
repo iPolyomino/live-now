@@ -2,4 +2,4 @@ User-agent: *
 Disallow: /api/
 Disallow: /healthz
 
-Sitemap: https://cas.polyomino.jp/sitemap.xml
+Sitemap: https://live-now.polyomino.jp/sitemap.xml

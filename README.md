@@ -18,7 +18,7 @@ cargo run --locked
 
 `cargo build --release --locked` で配布用バイナリをビルドできます。`target/release/live-now` を、認証情報を設定した環境で実行してください。
 
-公開時の正規URLは `https://cas.polyomino.jp/` です。トップページの canonical と共有用メタタグ、`/robots.txt`、`/sitemap.xml` はこのURLに合わせています。公開先を変更する場合は、`static/index.html`、`static/robots.txt`、`static/sitemap.xml` を合わせて更新してください。
+公開時の正規URLは `https://live-now.polyomino.jp/` です。トップページの canonical と共有用メタタグ、`/robots.txt`、`/sitemap.xml` はこのURLに合わせています。公開先を変更する場合は、`static/index.html`、`static/robots.txt`、`static/sitemap.xml` を合わせて更新してください。
 
 ## 視聴
 
