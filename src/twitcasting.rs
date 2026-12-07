@@ -1,0 +1,271 @@
+use std::time::Duration;
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+use futures_util::{SinkExt, StreamExt};
+use serde::{Deserialize, Serialize};
+use tokio::{sync::watch, time};
+use tokio_tungstenite::{
+    connect_async,
+    tungstenite::{
+        Message,
+        client::IntoClientRequest,
+        http::{HeaderValue, header::AUTHORIZATION},
+    },
+};
+
+const ENDPOINT: &str = "wss://realtime.twitcasting.tv/lives";
+const INITIAL_DELAY: Duration = Duration::from_secs(1);
+const HISTORY_LIMIT: usize = 100;
+const MAX_DELAY: Duration = Duration::from_secs(60);
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Live {
+    id: String,
+    title: String,
+    broadcaster_name: String,
+    screen_id: String,
+    link: String,
+    avatar: Option<String>,
+    thumbnail: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RealtimeMessage {
+    Movies { movies: Vec<MovieEvent> },
+    Greeting { hello: String },
+}
+
+#[derive(Deserialize)]
+struct MovieEvent {
+    movie: Movie,
+    broadcaster: Broadcaster,
+}
+
+#[derive(Deserialize)]
+struct Movie {
+    id: String,
+    title: String,
+    link: String,
+    is_live: bool,
+    is_protected: bool,
+    created: u64,
+    small_thumbnail: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Broadcaster {
+    screen_id: String,
+    name: String,
+    image: Option<String>,
+}
+
+fn public_live(event: MovieEvent) -> Option<(u64, Live)> {
+    let MovieEvent { movie, broadcaster } = event;
+    let account = broadcaster.screen_id.as_str();
+    if !movie.is_live
+        || movie.is_protected
+        || movie.id.is_empty()
+        || !movie.id.bytes().all(|byte| byte.is_ascii_digit())
+        || account.is_empty()
+        || !account
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b':' | b'-'))
+    {
+        return None;
+    }
+    let channel_path = format!("twitcasting.tv/{account}");
+    let movie_path = format!("{channel_path}/movie/{}", movie.id);
+    let supplied_path = movie
+        .link
+        .strip_prefix("http://")
+        .or_else(|| movie.link.strip_prefix("https://"));
+    let path = supplied_path.filter(|&path| path == channel_path || path == movie_path)?;
+    Some((
+        movie.created,
+        Live {
+            id: movie.id,
+            title: movie.title,
+            broadcaster_name: broadcaster.name,
+            screen_id: broadcaster.screen_id,
+            link: format!("https://{path}"),
+            avatar: broadcaster.image.and_then(image_url),
+            thumbnail: movie.small_thumbnail.and_then(image_url),
+        },
+    ))
+}
+
+fn image_url(url: String) -> Option<String> {
+    let path = url.strip_prefix("https://")?;
+    let (host, _) = path.split_once('/')?;
+    (host.ends_with(".twitcasting.tv")
+        && host
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+        && !url.contains(['\\', '\r', '\n', '\t']))
+    .then_some(url)
+}
+
+pub(crate) fn handle_text(text: &str, history: &watch::Sender<Vec<Live>>) {
+    match serde_json::from_str::<RealtimeMessage>(text) {
+        Ok(RealtimeMessage::Greeting { hello }) if hello == "Moi!" => {
+            tracing::debug!("Realtime API greeting received");
+        }
+        Ok(RealtimeMessage::Movies { movies }) => {
+            let mut incoming: Vec<_> = movies.into_iter().filter_map(public_live).collect();
+            if incoming.is_empty() {
+                return;
+            }
+            incoming.sort_by_key(|(created, _)| *created);
+            history.send_modify(|history| {
+                for (_, live) in incoming {
+                    history.retain(|previous| previous.id != live.id);
+                    history.insert(0, live);
+                }
+                history.truncate(HISTORY_LIMIT);
+            });
+        }
+        _ => tracing::debug!("Ignoring an invalid or unknown Realtime API message"),
+    }
+}
+
+pub fn authorization() -> Result<HeaderValue, &'static str> {
+    let id = credential("TWITCASTING_CLIENT_ID")?;
+    let secret = credential("TWITCASTING_CLIENT_SECRET")?;
+    if id.contains(':') {
+        return Err("TWITCASTING_CLIENT_ID must not contain a colon");
+    }
+    let encoded = STANDARD.encode(format!("{id}:{secret}"));
+    let mut header = HeaderValue::from_str(&format!("Basic {encoded}"))
+        .expect("base64 produces a valid header value");
+    header.set_sensitive(true);
+    Ok(header)
+}
+
+fn credential(name: &'static str) -> Result<String, &'static str> {
+    std::env::var(name)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .ok_or(name)
+}
+
+pub async fn receive_lives(auth: HeaderValue, latest: watch::Sender<Vec<Live>>) {
+    let mut delay = INITIAL_DELAY;
+    loop {
+        let mut request = ENDPOINT
+            .into_client_request()
+            .expect("valid Realtime API endpoint");
+        request.headers_mut().insert(AUTHORIZATION, auth.clone());
+
+        match time::timeout(Duration::from_secs(15), connect_async(request)).await {
+            Ok(Ok((mut socket, _))) => {
+                tracing::info!("Realtime API connected");
+                let connected_at = time::Instant::now();
+                while let Some(message) = socket.next().await {
+                    match message {
+                        Ok(Message::Text(text)) => handle_text(text.as_str(), &latest),
+                        Ok(Message::Ping(_)) => {
+                            // Tungstenite queues the pong automatically.
+                            if socket.flush().await.is_err() {
+                                break;
+                            }
+                        }
+                        Ok(Message::Close(_)) => {
+                            let _ = socket.flush().await;
+                            break;
+                        }
+                        Err(_) => break,
+                        Ok(_) => {}
+                    }
+                }
+                tracing::warn!("Realtime API disconnected");
+                if connected_at.elapsed() >= MAX_DELAY {
+                    delay = INITIAL_DELAY;
+                }
+            }
+            Ok(Err(_)) => tracing::warn!("Realtime API connection failed"),
+            Err(_) => tracing::warn!("Realtime API connection timed out"),
+        }
+
+        tracing::info!(seconds = delay.as_secs(), "Waiting before reconnecting");
+        time::sleep(delay).await;
+        delay = (delay * 2).min(MAX_DELAY);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    pub const FIXTURE: &str = include_str!("../tests/fixtures/live_events.anonymized.jsonl");
+
+    #[test]
+    fn websocket_tls_configuration_initializes() {
+        // The default tokio-tungstenite connector uses this builder.
+        let _config = rustls::ClientConfig::builder()
+            .with_root_certificates(rustls::RootCertStore::empty())
+            .with_no_client_auth();
+    }
+
+    #[test]
+    fn reads_greeting_and_all_batched_events_without_receivers() {
+        let (latest, _) = watch::channel(Vec::new());
+        let mut lines = FIXTURE.lines();
+        handle_text(lines.next().unwrap(), &latest);
+        assert!(latest.borrow().is_empty());
+
+        for expected_index in [2, 5, 6, 8, 9] {
+            handle_text(lines.next().unwrap(), &latest);
+            let rx = latest.subscribe();
+            let current = rx.borrow();
+            let live = current.first().unwrap();
+            assert_eq!(live.id, (900000000 + expected_index).to_string());
+            assert_eq!(live.title, format!("サンプル配信 {expected_index}"));
+            assert_eq!(live.broadcaster_name, format!("配信者 {expected_index}"));
+            assert_eq!(
+                live.link,
+                format!("https://twitcasting.tv/{}", live.screen_id)
+            );
+        }
+        assert!(lines.next().is_none());
+        assert_eq!(latest.borrow().len(), 9);
+    }
+
+    #[test]
+    fn ignores_unknown_fields_and_selects_newest_public_live() {
+        let input = FIXTURE.lines().nth(1).unwrap();
+        let mut value: serde_json::Value = serde_json::from_str(input).unwrap();
+        value["extra"] = true.into();
+        value["movies"][0]["movie"]["extra"] = true.into();
+        value["movies"].as_array_mut().unwrap().reverse();
+        let (latest, _) = watch::channel(Vec::new());
+
+        handle_text(&value.to_string(), &latest);
+        assert_eq!(latest.borrow().first().unwrap().id, "900000002");
+
+        value["movies"][0]["movie"]["is_protected"] = true.into();
+        handle_text(&value.to_string(), &latest);
+        assert_eq!(latest.borrow().first().unwrap().id, "900000001");
+
+        value["movies"][1]["movie"]["is_live"] = false.into();
+        let (latest, _) = watch::channel(Vec::new());
+        handle_text(&value.to_string(), &latest);
+        assert!(latest.borrow().is_empty());
+    }
+
+    #[test]
+    fn invalid_unknown_and_empty_messages_preserve_latest() {
+        let (latest, _) = watch::channel(Vec::new());
+        handle_text(FIXTURE.lines().nth(1).unwrap(), &latest);
+        let expected = latest.borrow().clone();
+        for message in [
+            "{",
+            r#"{"other":true}"#,
+            r#"{"movies":[]}"#,
+            r#"{"hello":"Moi!"}"#,
+        ] {
+            handle_text(message, &latest);
+            assert_eq!(*latest.borrow(), expected);
+        }
+    }
+}

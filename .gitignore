@@ -1,0 +1,5 @@
+/target
+
+.env
+
+/tests/fixtures/live_events.jsonl

@@ -1,0 +1,17 @@
+[package]
+name = "live-now"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = "0.8.9"
+base64 = "0.23.1"
+futures-util = "0.3.34"
+rustls = { version = "0.23.48", default-features = false, features = ["ring", "tls12"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.156"
+tokio = { version = "1.54.1", features = ["full"] }
+tokio-stream = { version = "0.1.19", features = ["sync"] }
+tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots"] }
+tracing = "0.1.44"
+tracing-subscriber = "0.3.23"

@@ -1,0 +1,195 @@
+"use strict";
+
+const storageKey = "live-now:saved";
+const byId = (id) => document.getElementById(id);
+const player = byId("player");
+const autoSwitch = byId("auto-switch");
+const interval = byId("interval");
+const progress = byId("progress");
+const countdown = byId("countdown");
+const nextButton = byId("next");
+const saveCurrent = byId("save-current");
+const connection = byId("connection");
+const cardTemplate = byId("live-card");
+
+let recentLives = [];
+let playing = null;
+let saved = readSaved();
+let deadline = 0;
+let timer;
+
+function readSaved() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+    return Array.isArray(entries) ? entries.filter((live) =>
+      live && typeof live.id === "string" && /^\d+$/.test(live.id)
+      && typeof live.screen_id === "string" && /^[a-z\d_:-]+$/i.test(live.screen_id)
+      && typeof live.title === "string" && typeof live.broadcaster_name === "string"
+    ) : [];
+  } catch {
+    return [];
+  }
+}
+
+function toggleSaved(live) {
+  saved = isSaved(live) ? saved.filter((entry) => entry.id !== live.id) : [live, ...saved];
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(saved));
+    byId("storage-error").hidden = true;
+  } catch {
+    byId("storage-error").hidden = false;
+  }
+  renderLists();
+}
+
+function isSaved(live) {
+  return saved.some((entry) => entry.id === live.id);
+}
+
+function liveTitle(live) {
+  return live.title || "ライブ配信";
+}
+
+function setImage(image, source) {
+  if (image.getAttribute("src") === source) return;
+  image.hidden = true;
+  image.removeAttribute("src");
+  if (typeof source === "string" && /^https:\/\/[a-z\d.-]+\.twitcasting\.tv\//i.test(source)) {
+    image.onerror = () => { image.hidden = true; };
+    image.hidden = false;
+    image.src = source;
+  }
+}
+
+function renderList(name, lives) {
+  const list = byId(`${name}-list`);
+  const previous = new Map(Array.from(list.children, (card) => [card.dataset.id, card]));
+  const scrollTop = list.scrollTop;
+  const anchor = scrollTop > 0
+    ? Array.from(list.children).find((card) => card.getBoundingClientRect().bottom > list.getBoundingClientRect().top)
+    : null;
+  const anchorTop = anchor?.getBoundingClientRect().top;
+
+  lives.forEach((live, index) => {
+    const card = previous.get(live.id) ?? cardTemplate.content.firstElementChild.cloneNode(true);
+    previous.delete(live.id);
+    card.dataset.id = live.id;
+    card.dataset.playing = String(playing?.id === live.id);
+    const open = card.querySelector(".open-live");
+    if (playing?.id === live.id) open.setAttribute("aria-current", "true");
+    else open.removeAttribute("aria-current");
+    open.onclick = () => {
+      play(live);
+      resetTimer();
+    };
+    card.querySelector(".card-title").textContent = liveTitle(live);
+    card.querySelector(".card-byline span").textContent = live.broadcaster_name;
+    setImage(card.querySelector(".thumbnail img"), live.thumbnail);
+    setImage(card.querySelector(".avatar"), live.avatar);
+    const save = card.querySelector(".save-live");
+    const marked = isSaved(live);
+    save.textContent = marked ? "★" : "☆";
+    save.setAttribute("aria-pressed", String(marked));
+    save.setAttribute("aria-label", `気になる — ${liveTitle(live)}`);
+    save.onclick = () => toggleSaved(live);
+    if (list.children[index] !== card) list.insertBefore(card, list.children[index] ?? null);
+  });
+  for (const card of previous.values()) {
+    if (card.contains(document.activeElement)) list.focus({ preventScroll: true });
+    card.remove();
+  }
+
+  if (anchor?.isConnected) list.scrollTop += anchor.getBoundingClientRect().top - anchorTop;
+  else list.scrollTop = scrollTop;
+  list.hidden = lives.length === 0;
+  byId(`${name}-empty`).hidden = !list.hidden;
+  byId(`${name}-count`).textContent = `${lives.length}件`;
+}
+
+function renderLists() {
+  renderList("incoming", recentLives);
+  renderList("saved", saved);
+  saveCurrent.setAttribute("aria-pressed", String(playing !== null && isSaved(playing)));
+  nextButton.disabled = !recentLives[0] || recentLives[0].id === playing?.id;
+}
+
+function play(live) {
+  if (!live || live.id === playing?.id) return;
+  playing = live;
+  const channel = `https://twitcasting.tv/${live.screen_id}`;
+  const embed = new URL(`${channel}/embeddedplayer/live`);
+  embed.searchParams.set("auto_play", "true");
+  embed.searchParams.set("default_mute", "true");
+
+  byId("live-title").textContent = liveTitle(live);
+  byId("broadcaster").textContent = live.broadcaster_name;
+  const movieLink = `${channel}/movie/${live.id}`;
+  byId("official-link").href = live.link === movieLink ? movieLink : channel;
+  byId("waiting").hidden = true;
+  byId("details").hidden = false;
+  player.hidden = false;
+  player.src = embed.href;
+  renderLists();
+}
+
+function updateTimer() {
+  const remaining = Math.max(0, deadline - performance.now());
+  progress.value = progress.max - remaining / 1000;
+  countdown.textContent = `あと ${Math.ceil(remaining / 1000)} 秒`;
+  if (remaining === 0) {
+    play(recentLives[0]);
+    deadline = performance.now() + progress.max * 1000;
+  }
+}
+
+function resetTimer() {
+  clearInterval(timer);
+  progress.max = Number(interval.value);
+  progress.value = 0;
+  if (autoSwitch.checked && playing) {
+    deadline = performance.now() + progress.max * 1000;
+    updateTimer();
+    timer = setInterval(updateTimer, 100);
+  } else {
+    countdown.textContent = autoSwitch.checked ? "ライブ待ち" : "自動切替オフ";
+  }
+}
+
+const events = new EventSource("/api/events");
+events.onopen = () => {
+  connection.textContent = "更新に接続済み";
+  connection.dataset.connected = "true";
+};
+events.onerror = () => {
+  connection.textContent = events.readyState === EventSource.CLOSED
+    ? "更新の接続が終了しました。ページを再読み込みしてください"
+    : "更新に再接続中";
+  connection.dataset.connected = "false";
+};
+events.addEventListener("history", ({ data }) => {
+  recentLives = JSON.parse(data);
+  if (!playing && recentLives[0]) {
+    play(recentLives[0]);
+    resetTimer();
+  } else {
+    renderLists();
+  }
+});
+
+autoSwitch.addEventListener("change", resetTimer);
+interval.addEventListener("change", resetTimer);
+nextButton.addEventListener("click", () => {
+  play(recentLives[0]);
+  resetTimer();
+});
+saveCurrent.addEventListener("click", () => {
+  if (playing) toggleSaved(playing);
+});
+window.addEventListener("storage", (event) => {
+  if (event.key === storageKey || event.key === null) {
+    saved = readSaved();
+    renderLists();
+  }
+});
+renderLists();
+resetTimer();
