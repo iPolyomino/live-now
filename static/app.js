@@ -110,12 +110,21 @@ function renderList(name, lives) {
   else list.scrollTop = scrollTop;
   list.hidden = lives.length === 0;
   byId(`${name}-empty`).hidden = !list.hidden;
-  byId(`${name}-count`).textContent = `${lives.length}件`;
+}
+
+function renderIncomingCount() {
+  const now = Math.floor(Date.now() / 1000);
+  const count = recentLives.filter(({ created }) => created > now - 60 && created <= now).length;
+  const label = `直近1分：${count}件`;
+  const counter = byId("incoming-count");
+  if (counter.textContent !== label) counter.textContent = label;
 }
 
 function renderLists() {
   renderList("incoming", recentLives);
+  renderIncomingCount();
   renderList("saved", saved);
+  byId("saved-count").textContent = `${saved.length}件`;
   const marked = playing !== null && isSaved(playing);
   saveCurrent.textContent = marked ? "★" : "☆";
   saveCurrent.setAttribute("aria-pressed", String(marked));
@@ -263,4 +272,5 @@ window.addEventListener("storage", (event) => {
   }
 });
 renderLists();
+setInterval(renderIncomingCount, 1000);
 resetTimer();

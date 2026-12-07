@@ -14,10 +14,15 @@ const chrome = process.env.CHROME_BIN || (process.platform === 'darwin'
 const staticDir = path.join(__dirname, '..', 'static');
 
 const setup = `<script>
-let now = 0, timerTick, source;
+let now = 0, wallTime = 1700000000000, timerTick, countTick, source;
 // Run the real page with a deterministic timer and no external WebSocket connection.
 Object.defineProperty(performance, 'now', {value: () => now});
-window.setInterval = callback => { timerTick = callback; return 1; };
+Date.now = () => wallTime;
+window.setInterval = (callback, delay) => {
+  if (delay === 1000) { countTick = callback; return 2; }
+  timerTick = callback;
+  return 1;
+};
 window.clearInterval = () => { timerTick = null; };
 window.EventSource = class {
   static CLOSED = 2;
@@ -49,6 +54,11 @@ window.addEventListener('load', () => {
     source.onopen();
     send(1);
     require(title() === 'Live 1', 'initial live');
+    require(id('incoming-count').textContent === '直近1分：1件', 'count recent start in initial history');
+    wallTime += 60000;
+    countTick();
+    require(id('incoming-count').textContent === '直近1分：0件', 'expire count without an SSE update');
+    require(id('incoming-list').children.length === 1, 'keep expired live in history');
     require(id('live-subtitle').textContent === 'Test subtitle' && !id('live-subtitle').hidden, 'subtitle');
     require(id('live-viewers').textContent === '0 人' && !id('live-viewers').parentElement.hidden, 'zero viewers');
     require(id('live-tags').children.length === 1 && !id('live-tags').hidden, 'tags');
