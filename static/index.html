@@ -4,17 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Live Now | ツイキャス新着ライブ</title>
+  <link rel="stylesheet" href="/vendor/beercss-5.0.3.css">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
   <main>
-    <header class="page-header">
-      <h1>Live Now</h1>
-      <p id="connection" role="status">更新に接続中</p>
+    <header class="beer dark page-header">
+      <nav class="toolbar" aria-label="メインナビゲーション">
+        <h1><a href="#workspace">Live Now</a></h1>
+        <p id="connection" role="status" data-state="connecting">
+          新着ライブ自動更新：<span id="connection-status">接続中</span>
+        </p>
+      </nav>
     </header>
 
-    <div class="workspace">
+    <div class="workspace" id="workspace">
       <section class="watch" aria-label="ライブプレイヤー">
         <div class="player">
           <p id="waiting">新着ライブを待っています</p>
@@ -26,7 +31,9 @@
             <label for="progress">次の自動切替</label>
             <span id="countdown">ライブ待ち</span>
           </div>
-          <progress id="progress" value="0" max="30" aria-describedby="countdown"></progress>
+          <div class="beer dark switch-progress">
+            <progress id="progress" class="large" value="0" max="30" aria-describedby="countdown"></progress>
+          </div>
           <div class="controls" aria-label="切替設定">
             <label><input id="auto-switch" type="checkbox" checked> 自動切替</label>
             <label>切替間隔
@@ -37,17 +44,27 @@
                 <option value="180">180秒</option>
               </select>
             </label>
-            <button id="next" type="button" disabled>最新ライブへ</button>
+            <span class="beer dark control-button"><button id="next" type="button" disabled>最新ライブへ</button></span>
           </div>
         </div>
 
         <div class="details" id="details" hidden>
-          <h2 id="live-title"></h2>
-          <p id="broadcaster"></p>
-          <div class="actions">
-            <button id="save-current" type="button" aria-pressed="false">気になる</button>
-            <a id="official-link" target="_blank" rel="noopener noreferrer">ツイキャスで開く ↗</a>
+          <div class="live-heading">
+            <h2 id="live-title"></h2>
+            <div class="live-actions">
+              <a id="official-link" target="_blank" rel="noopener noreferrer">ツイキャスで開く ↗</a>
+              <button id="save-current" class="save-live" type="button" aria-label="気になる" title="気になる" aria-pressed="false">☆</button>
+            </div>
           </div>
+          <p id="broadcaster"></p>
+          <p id="live-subtitle" class="live-subtitle" hidden></p>
+          <p id="owner-comment" class="owner-comment" hidden></p>
+          <dl class="live-facts" aria-label="配信情報">
+            <div hidden><dt>配信開始</dt><dd id="live-start"></dd></div>
+            <div hidden><dt>同時視聴（受信時）</dt><dd id="live-viewers"></dd></div>
+            <div hidden><dt>コメント（受信時）</dt><dd id="live-comments"></dd></div>
+          </dl>
+          <ul id="live-tags" class="live-tags" aria-label="配信タグ" hidden></ul>
           <p class="help">自動再生されない場合はプレイヤーの再生ボタンを押してください。</p>
         </div>
       </section>

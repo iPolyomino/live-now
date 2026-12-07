@@ -10,10 +10,14 @@ const countdown = byId("countdown");
 const nextButton = byId("next");
 const saveCurrent = byId("save-current");
 const connection = byId("connection");
+const connectionStatus = byId("connection-status");
 const cardTemplate = byId("live-card");
+const startFormat = new Intl.DateTimeFormat("ja-JP", { dateStyle: "short", timeStyle: "short" });
+const countFormat = new Intl.NumberFormat("ja-JP");
 
 let recentLives = [];
 let playing = null;
+let lastPlayedLatestId = null;
 let saved = readSaved();
 let deadline = 0;
 let timer;
@@ -109,22 +113,61 @@ function renderList(name, lives) {
 function renderLists() {
   renderList("incoming", recentLives);
   renderList("saved", saved);
-  saveCurrent.setAttribute("aria-pressed", String(playing !== null && isSaved(playing)));
+  const marked = playing !== null && isSaved(playing);
+  saveCurrent.textContent = marked ? "★" : "☆";
+  saveCurrent.setAttribute("aria-pressed", String(marked));
   nextButton.disabled = !recentLives[0] || recentLives[0].id === playing?.id;
 }
 
+function renderDetails(live) {
+  byId("live-title").textContent = liveTitle(live);
+  byId("broadcaster").textContent = live.broadcaster_name;
+  const subtitle = typeof live.subtitle === "string" ? live.subtitle.trim() : "";
+  const comment = typeof live.last_owner_comment === "string" ? live.last_owner_comment.trim() : "";
+  const subtitleElement = byId("live-subtitle");
+  subtitleElement.textContent = subtitle;
+  subtitleElement.hidden = !subtitle;
+  const commentElement = byId("owner-comment");
+  commentElement.textContent = comment ? `配信者コメント：${comment}` : "";
+  commentElement.hidden = !comment || comment === subtitle;
+
+  const started = new Date(live.created * 1000);
+  const start = Number.isFinite(live.created) && !Number.isNaN(started.getTime()) ? startFormat.format(started) : "";
+  showFact("live-start", start);
+  showFact("live-viewers", Number.isFinite(live.current_view_count) ? `${countFormat.format(live.current_view_count)} 人` : "");
+  showFact("live-comments", Number.isFinite(live.comment_count) ? `${countFormat.format(live.comment_count)} 件` : "");
+
+  const tags = byId("live-tags");
+  const items = Array.isArray(live.tags) ? live.tags.filter((tag) => typeof tag === "string" && tag.trim()) : [];
+  tags.replaceChildren(...items.map((tag) => {
+    const item = document.createElement("li");
+    item.textContent = tag;
+    return item;
+  }));
+  tags.hidden = items.length === 0;
+
+  const channel = `https://twitcasting.tv/${live.screen_id}`;
+  const movieLink = `${channel}/movie/${live.id}`;
+  byId("official-link").href = live.link === movieLink ? movieLink : channel;
+}
+
+function showFact(id, text) {
+  const value = byId(id);
+  value.textContent = text;
+  value.parentElement.hidden = !text;
+}
+
 function play(live) {
-  if (!live || live.id === playing?.id) return;
+  if (!live) return;
+  if (live.id === recentLives[0]?.id) lastPlayedLatestId = live.id;
+  if (live.id === playing?.id) return;
   playing = live;
   const channel = `https://twitcasting.tv/${live.screen_id}`;
   const embed = new URL(`${channel}/embeddedplayer/live`);
   embed.searchParams.set("auto_play", "true");
-  embed.searchParams.set("default_mute", "true");
+  embed.searchParams.set("default_mute", "false");
 
-  byId("live-title").textContent = liveTitle(live);
-  byId("broadcaster").textContent = live.broadcaster_name;
-  const movieLink = `${channel}/movie/${live.id}`;
-  byId("official-link").href = live.link === movieLink ? movieLink : channel;
+  renderDetails(live);
   byId("waiting").hidden = true;
   byId("details").hidden = false;
   player.hidden = false;
@@ -132,12 +175,21 @@ function play(live) {
   renderLists();
 }
 
+function nextAutomaticLive() {
+  const latest = recentLives[0];
+  if (!latest) return;
+  if (latest.id !== lastPlayedLatestId) return latest;
+
+  const position = recentLives.findIndex((live) => live.id === playing?.id);
+  if (position >= 0) return recentLives[position + 1];
+}
+
 function updateTimer() {
   const remaining = Math.max(0, deadline - performance.now());
   progress.value = progress.max - remaining / 1000;
   countdown.textContent = `あと ${Math.ceil(remaining / 1000)} 秒`;
   if (remaining === 0) {
-    play(recentLives[0]);
+    play(nextAutomaticLive());
     deadline = performance.now() + progress.max * 1000;
   }
 }
@@ -157,14 +209,13 @@ function resetTimer() {
 
 const events = new EventSource("/api/events");
 events.onopen = () => {
-  connection.textContent = "更新に接続済み";
-  connection.dataset.connected = "true";
+  connection.dataset.state = "online";
+  connectionStatus.textContent = "接続済み";
 };
 events.onerror = () => {
-  connection.textContent = events.readyState === EventSource.CLOSED
-    ? "更新の接続が終了しました。ページを再読み込みしてください"
-    : "更新に再接続中";
-  connection.dataset.connected = "false";
+  const closed = events.readyState === EventSource.CLOSED;
+  connection.dataset.state = closed ? "offline" : "reconnecting";
+  connectionStatus.textContent = closed ? "切断" : "再接続中";
 };
 events.addEventListener("history", ({ data }) => {
   recentLives = JSON.parse(data);
@@ -172,6 +223,11 @@ events.addEventListener("history", ({ data }) => {
     play(recentLives[0]);
     resetTimer();
   } else {
+    const current = recentLives.find((live) => live.id === playing?.id);
+    if (current) {
+      playing = current;
+      renderDetails(current);
+    }
     renderLists();
   }
 });

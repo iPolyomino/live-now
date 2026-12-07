@@ -45,6 +45,20 @@ fn app(latest: History) -> Router {
             get(|| async { Html(include_str!("../static/index.html")) }),
         )
         .route(
+            "/vendor/beercss-5.0.3.css",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/css; charset=utf-8")],
+                    concat!(
+                        "/*! Beer CSS 5.0.3\n",
+                        include_str!("../static/vendor/beercss/LICENSE"),
+                        "*/\n",
+                        include_str!("../static/vendor/beercss/beer.scoped.min.css"),
+                    ),
+                )
+            }),
+        )
+        .route(
             "/style.css",
             get(|| async {
                 (
@@ -118,6 +132,12 @@ mod tests {
             .trim_end();
         let live: serde_json::Value = serde_json::from_str(json).unwrap();
         assert_eq!(live["id"], "900000005");
+        assert_eq!(live["created"], 1700000005_u64);
+        assert_eq!(live["subtitle"], "サンプルの概要");
+        assert_eq!(live["last_owner_comment"], "サンプルの配信者コメント");
+        assert_eq!(live["current_view_count"], 12);
+        assert_eq!(live["comment_count"], 0);
+        assert_eq!(live["tags"][0], "サンプル");
         let history_frame = body.next().await.unwrap().unwrap();
         let history: serde_json::Value = serde_json::from_str(
             std::str::from_utf8(&history_frame)

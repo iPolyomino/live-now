@@ -27,6 +27,12 @@ pub struct Live {
     link: String,
     avatar: Option<String>,
     thumbnail: Option<String>,
+    created: u64,
+    subtitle: Option<String>,
+    last_owner_comment: Option<String>,
+    current_view_count: Option<u64>,
+    comment_count: Option<u64>,
+    tags: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -40,6 +46,8 @@ enum RealtimeMessage {
 struct MovieEvent {
     movie: Movie,
     broadcaster: Broadcaster,
+    #[serde(default)]
+    tags: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -51,6 +59,10 @@ struct Movie {
     is_protected: bool,
     created: u64,
     small_thumbnail: Option<String>,
+    subtitle: Option<String>,
+    last_owner_comment: Option<String>,
+    current_view_count: Option<u64>,
+    comment_count: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -61,7 +73,11 @@ struct Broadcaster {
 }
 
 fn public_live(event: MovieEvent) -> Option<(u64, Live)> {
-    let MovieEvent { movie, broadcaster } = event;
+    let MovieEvent {
+        movie,
+        broadcaster,
+        tags,
+    } = event;
     let account = broadcaster.screen_id.as_str();
     if !movie.is_live
         || movie.is_protected
@@ -91,6 +107,12 @@ fn public_live(event: MovieEvent) -> Option<(u64, Live)> {
             link: format!("https://{path}"),
             avatar: broadcaster.image.and_then(image_url),
             thumbnail: movie.small_thumbnail.and_then(image_url),
+            created: movie.created,
+            subtitle: movie.subtitle,
+            last_owner_comment: movie.last_owner_comment,
+            current_view_count: movie.current_view_count,
+            comment_count: movie.comment_count,
+            tags,
         },
     ))
 }
