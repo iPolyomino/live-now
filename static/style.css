@@ -35,6 +35,13 @@ main {
   text-align: center;
 }
 
+.site-footer p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+}
+
 .panel-header, .switch-status, .controls {
   display: flex;
   align-items: center;
