@@ -7,7 +7,7 @@ use tokio::{sync::watch, time};
 use tokio_tungstenite::{
     connect_async,
     tungstenite::{
-        Message,
+        Error, Message,
         client::IntoClientRequest,
         http::{HeaderValue, header::AUTHORIZATION},
     },
@@ -183,29 +183,38 @@ pub async fn receive_lives(auth: HeaderValue, latest: watch::Sender<Vec<Live>>) 
             Ok(Ok((mut socket, _))) => {
                 tracing::info!("Realtime API connected");
                 let connected_at = time::Instant::now();
-                while let Some(message) = socket.next().await {
-                    match message {
-                        Ok(Message::Text(text)) => handle_text(text.as_str(), &latest),
-                        Ok(Message::Ping(_)) => {
+                loop {
+                    match socket.next().await {
+                        Some(Ok(Message::Text(text))) => handle_text(text.as_str(), &latest),
+                        Some(Ok(Message::Ping(_))) => {
                             // Tungstenite queues the pong automatically.
-                            if socket.flush().await.is_err() {
+                            if let Err(error) = socket.flush().await {
+                                log_websocket_error("send_pong", &error);
                                 break;
                             }
                         }
-                        Ok(Message::Close(_)) => {
+                        Some(Ok(Message::Close(frame))) => {
+                            let close_code = frame.map(|frame| u16::from(frame.code));
+                            tracing::warn!(?close_code, "Realtime API sent a close frame");
                             let _ = socket.flush().await;
                             break;
                         }
-                        Err(_) => break,
-                        Ok(_) => {}
+                        Some(Err(error)) => {
+                            log_websocket_error("receive", &error);
+                            break;
+                        }
+                        Some(Ok(_)) => {}
+                        None => {
+                            tracing::warn!("Realtime API stream ended");
+                            break;
+                        }
                     }
                 }
-                tracing::warn!("Realtime API disconnected");
                 if connected_at.elapsed() >= MAX_DELAY {
                     delay = INITIAL_DELAY;
                 }
             }
-            Ok(Err(_)) => tracing::warn!("Realtime API connection failed"),
+            Ok(Err(error)) => log_websocket_error("connect", &error),
             Err(_) => tracing::warn!("Realtime API connection timed out"),
         }
 
@@ -213,6 +222,32 @@ pub async fn receive_lives(auth: HeaderValue, latest: watch::Sender<Vec<Live>>) 
         time::sleep(delay).await;
         delay = (delay * 2).min(MAX_DELAY);
     }
+}
+
+fn log_websocket_error(operation: &str, error: &Error) {
+    // Log only categories and status codes. Errors can contain headers or message data.
+    let category = match error {
+        Error::ConnectionClosed | Error::AlreadyClosed => "closed",
+        Error::Io(_) => "io",
+        Error::Tls(_) => "tls",
+        Error::Capacity(_) | Error::WriteBufferFull(_) => "capacity",
+        Error::Protocol(_) => "protocol",
+        Error::Utf8(_) => "utf8",
+        Error::AttackAttempt => "attack_attempt",
+        Error::Url(_) => "url",
+        Error::Http(_) => "http",
+        Error::HttpFormat(_) => "http_format",
+    };
+    let http_status = match error {
+        Error::Http(response) => Some(response.status().as_u16()),
+        _ => None,
+    };
+    tracing::warn!(
+        operation,
+        category,
+        ?http_status,
+        "Realtime API WebSocket error"
+    );
 }
 
 #[cfg(test)]
