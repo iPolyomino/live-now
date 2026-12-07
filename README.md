@@ -18,6 +18,8 @@ cargo run --locked
 
 `cargo build --release --locked` で配布用バイナリをビルドできます。`target/release/live-now` を、認証情報を設定した環境で実行してください。
 
+公開時の正規URLは `https://cas.polyomino.jp/` です。トップページの canonical と共有用メタタグ、`/robots.txt`、`/sitemap.xml` はこのURLに合わせています。公開先を変更する場合は、`static/index.html`、`static/robots.txt`、`static/sitemap.xml` を合わせて更新してください。
+
 ## 視聴
 
 最初のライブは受信後すぐに音ありで自動再生を試みます。進行バーが満タンになると、新着があれば最新の配信へ、新着がなければ視聴中の配信の一つ前へ切り替えます。さかのぼれる配信がなければ視聴を続けます。初期設定は30秒で、10・30・60・180秒から選択できます。自動切替の停止・再開や「最新ライブへ」での手動切替もできます。同じライブIDではプレイヤーを再読み込みしません。

@@ -76,6 +76,19 @@ fn app(latest: History) -> Router {
                 )
             }),
         )
+        .route(
+            "/robots.txt",
+            get(|| async { include_str!("../static/robots.txt") }),
+        )
+        .route(
+            "/sitemap.xml",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "application/xml; charset=utf-8")],
+                    include_str!("../static/sitemap.xml"),
+                )
+            }),
+        )
         .route("/api/latest", get(api_latest))
         .route("/api/events", get(api_events))
         .route("/healthz", get(|| async { StatusCode::OK }))
