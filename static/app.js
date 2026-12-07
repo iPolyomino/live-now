@@ -15,7 +15,8 @@ const connectionStatus = byId("connection-status");
 const cardTemplate = byId("live-card");
 const startFormat = new Intl.DateTimeFormat("ja-JP", { dateStyle: "short", timeStyle: "short" });
 const countFormat = new Intl.NumberFormat("ja-JP");
-const isIPhone = navigator.platform === "iPhone" || /\biPhone\b/.test(navigator.userAgent);
+const isIOS = /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)
+  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 let recentLives = [];
 let playing = null;
@@ -187,8 +188,9 @@ function play(live) {
   byId("waiting").hidden = true;
   byId("details").hidden = false;
   player.hidden = false;
-  byId("playback-help").hidden = !isIPhone;
-  muteButton.disabled = false;
+  byId("playback-help").hidden = !isIOS;
+  muteButton.hidden = isIOS;
+  muteButton.disabled = isIOS;
   loadPlayer(live);
   renderLists();
 }
@@ -260,7 +262,7 @@ saveCurrent.addEventListener("click", () => {
   if (playing) toggleSaved(playing);
 });
 muteButton.addEventListener("click", () => {
-  if (!playing) return;
+  if (isIOS || !playing) return;
   muted = !muted;
   muteButton.setAttribute("aria-pressed", String(muted));
   loadPlayer(playing);

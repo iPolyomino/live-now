@@ -66,19 +66,26 @@ window.addEventListener('load', () => {
     const embed = new URL(id('player').src);
     require(embed.searchParams.get('auto_play') === 'true' && embed.searchParams.get('default_mute') === 'true', 'initial muted autoplay');
     require(id('player').allow.includes('autoplay'), 'autoplay permission');
-    require(id('playback-help').hidden === !navigator.userAgent.includes('iPhone'), 'manual playback hint only on iPhone');
+    const isIOS = /iPhone|iPad/.test(navigator.userAgent);
     const mute = id('mute-player');
-    for (const icon of mute.querySelectorAll('img')) {
-      require(icon.complete && icon.naturalWidth === 24 && icon.naturalHeight === 24, 'SVG image decoded');
+    require(mute.hidden === isIOS && mute.disabled === isIOS, 'app mute button visibility by platform');
+    require(id('playback-help').hidden === !isIOS, 'playback hint visibility by platform');
+    if (isIOS) {
+      require(getComputedStyle(mute).display === 'none', 'app mute button is hidden');
+      require(id('playback-help').textContent.includes('プレイヤー内のミュート解除ボタン'), 'embedded unmute hint');
+    } else {
+      for (const icon of mute.querySelectorAll('img')) {
+        require(icon.complete && icon.naturalWidth === 24 && icon.naturalHeight === 24, 'SVG image decoded');
+      }
+      const isShown = (selector) => getComputedStyle(mute.querySelector(selector)).display !== 'none';
+      require(!isShown('.sound-waves') && isShown('.muted-mark'), 'muted icon');
+      require(mute.getAttribute('aria-pressed') === 'true', 'initial mute button state');
+      mute.click();
+      require(isShown('.sound-waves') && !isShown('.muted-mark'), 'sound icon');
+      require(mute.getAttribute('aria-pressed') === 'false' && new URL(id('player').src).searchParams.get('default_mute') === 'false', 'unmute current');
+      mute.click();
+      require(mute.getAttribute('aria-pressed') === 'true' && new URL(id('player').src).searchParams.get('default_mute') === 'true', 'mute current');
     }
-    const isShown = (selector) => getComputedStyle(mute.querySelector(selector)).display !== 'none';
-    require(!isShown('.sound-waves') && isShown('.muted-mark'), 'muted icon');
-    require(mute.getAttribute('aria-pressed') === 'true', 'initial mute button state');
-    mute.click();
-    require(isShown('.sound-waves') && !isShown('.muted-mark'), 'sound icon');
-    require(mute.getAttribute('aria-pressed') === 'false' && new URL(id('player').src).searchParams.get('default_mute') === 'false', 'unmute current');
-    mute.click();
-    require(mute.getAttribute('aria-pressed') === 'true' && new URL(id('player').src).searchParams.get('default_mute') === 'true', 'mute current');
     send(...Array.from({length: 40}, (_, i) => 41 - i));
     require(title() === 'Live 1', 'hold current video');
     const list = id('incoming-list');
@@ -169,6 +176,7 @@ test('Live Now in Chrome', async (t) => {
   const devices = [
     { name: 'desktop', width: 1440 },
     { name: 'Android', width: 500, userAgent: 'Mozilla/5.0 (Linux; Android 15) Mobile' },
+    { name: 'iPad', width: 1000, userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) Mobile' },
     { name: 'iPhone', width: 500, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile' },
   ];
   for (const { name, width, userAgent } of devices) {
