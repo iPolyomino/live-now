@@ -96,7 +96,7 @@ function renderList(name, lives) {
     const marked = isSaved(live);
     save.textContent = marked ? "★" : "☆";
     save.setAttribute("aria-pressed", String(marked));
-    save.setAttribute("aria-label", `気になる — ${liveTitle(live)}`);
+    save.setAttribute("aria-label", `Favorite — ${liveTitle(live)}`);
     save.onclick = () => toggleSaved(live);
     if (list.children[index] !== card) list.insertBefore(card, list.children[index] ?? null);
   });

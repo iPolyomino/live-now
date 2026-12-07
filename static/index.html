@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Live Now | ツイキャス新着ライブ</title>
-  <meta name="description" content="ツイキャスの新着ライブをリアルタイムで受け取り、公式プレイヤーで視聴。配信を自動で切り替えたり、気になる配信を保存したりできます。">
+  <meta name="description" content="ツイキャスの新着ライブをリアルタイムで受け取り、公式プレイヤーで視聴。配信の自動切替や Favorite が使えます。">
   <link rel="canonical" href="https://cas.polyomino.jp/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Live Now">
   <meta property="og:title" content="Live Now | ツイキャス新着ライブ">
-  <meta property="og:description" content="ツイキャスの新着ライブをリアルタイムで受信。公式プレイヤーで視聴し、気になる配信を保存できます。">
+  <meta property="og:description" content="ツイキャスの新着ライブをリアルタイムで受信。公式プレイヤーで視聴し、配信を Favorite に追加できます。">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:url" content="https://cas.polyomino.jp/">
   <meta name="twitter:card" content="summary">
@@ -66,7 +66,7 @@
             <h2 id="live-title"></h2>
             <div class="live-actions">
               <a id="official-link" target="_blank" rel="noopener noreferrer">ツイキャスで開く ↗</a>
-              <button id="save-current" class="save-live" type="button" aria-label="気になる" title="気になる" aria-pressed="false">☆</button>
+              <button id="save-current" class="save-live" type="button" aria-label="Favorite" title="Favorite" aria-pressed="false">☆</button>
             </div>
           </div>
           <p class="live-broadcaster">
@@ -96,10 +96,10 @@
 
       <section class="panel saved" aria-labelledby="saved-heading">
         <header class="panel-header">
-          <h2 id="saved-heading">気になる</h2>
+          <h2 id="saved-heading">Favorite</h2>
           <span id="saved-count">0件</span>
         </header>
-        <p class="empty" id="saved-empty">保存した配信がここに表示されます</p>
+        <p class="empty" id="saved-empty">Favorite に追加した配信がここに表示されます</p>
         <p class="empty" id="storage-error" role="status" hidden>このブラウザでは変更を保存できません。</p>
         <ul class="live-list" id="saved-list" aria-labelledby="saved-heading" tabindex="0" hidden></ul>
       </section>
@@ -114,7 +114,7 @@
             <span class="card-byline"><img class="avatar" alt="" loading="lazy" referrerpolicy="no-referrer" hidden><span></span></span>
           </span>
         </button>
-        <button class="save-live" type="button" title="気になる" aria-pressed="false">☆</button>
+        <button class="save-live" type="button" title="Favorite" aria-pressed="false">☆</button>
       </li>
     </template>
   </main>
