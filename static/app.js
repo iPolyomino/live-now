@@ -8,6 +8,7 @@ const interval = byId("interval");
 const progress = byId("progress");
 const countdown = byId("countdown");
 const nextButton = byId("next");
+const muteButton = byId("mute-player");
 const saveCurrent = byId("save-current");
 const connection = byId("connection");
 const connectionStatus = byId("connection-status");
@@ -17,6 +18,7 @@ const countFormat = new Intl.NumberFormat("ja-JP");
 
 let recentLives = [];
 let playing = null;
+let muted = false;
 let lastPlayedLatestId = null;
 let saved = readSaved();
 let deadline = 0;
@@ -122,6 +124,7 @@ function renderLists() {
 function renderDetails(live) {
   byId("live-title").textContent = liveTitle(live);
   byId("broadcaster").textContent = live.broadcaster_name;
+  setImage(byId("broadcaster-avatar"), live.avatar);
   const subtitle = typeof live.subtitle === "string" ? live.subtitle.trim() : "";
   const comment = typeof live.last_owner_comment === "string" ? live.last_owner_comment.trim() : "";
   const subtitleElement = byId("live-subtitle");
@@ -157,21 +160,25 @@ function showFact(id, text) {
   value.parentElement.hidden = !text;
 }
 
+function loadPlayer(live) {
+  const channel = `https://twitcasting.tv/${live.screen_id}`;
+  const embed = new URL(`${channel}/embeddedplayer/live`);
+  embed.searchParams.set("auto_play", "true");
+  embed.searchParams.set("default_mute", String(muted));
+  player.src = embed.href;
+}
+
 function play(live) {
   if (!live) return;
   if (live.id === recentLives[0]?.id) lastPlayedLatestId = live.id;
   if (live.id === playing?.id) return;
   playing = live;
-  const channel = `https://twitcasting.tv/${live.screen_id}`;
-  const embed = new URL(`${channel}/embeddedplayer/live`);
-  embed.searchParams.set("auto_play", "true");
-  embed.searchParams.set("default_mute", "false");
-
   renderDetails(live);
   byId("waiting").hidden = true;
   byId("details").hidden = false;
   player.hidden = false;
-  player.src = embed.href;
+  muteButton.disabled = false;
+  loadPlayer(live);
   renderLists();
 }
 
@@ -240,6 +247,12 @@ nextButton.addEventListener("click", () => {
 });
 saveCurrent.addEventListener("click", () => {
   if (playing) toggleSaved(playing);
+});
+muteButton.addEventListener("click", () => {
+  if (!playing) return;
+  muted = !muted;
+  muteButton.setAttribute("aria-pressed", String(muted));
+  loadPlayer(playing);
 });
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey || event.key === null) {

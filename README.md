@@ -28,6 +28,8 @@ cargo run --locked
 
 自動再生がブロックされた場合はプレイヤー内の再生ボタンを押してください。配信終了や埋め込み制限などで再生できない場合は「ツイキャスで開く」を利用できます。画面の接続表示はブラウザとアプリ間の更新接続を表します。
 
+「ミュート」ボタンを押すと、音声設定を切り替えて視聴中のプレイヤーを読み込み直します。設定は次の配信にも引き継ぎます。
+
 ## 受信と配信
 
 - ツイキャスの `wss://realtime.twitcasting.tv/lives` に Basic 認証で接続します。失敗・切断時は1秒から最大60秒まで待機時間を倍増させ、安定した接続が続いた後は1秒に戻します。
@@ -35,7 +37,7 @@ cargo run --locked
 - `GET /api/latest` は最新ライブの JSON を返します。未受信時は `null` です。
 - `GET /api/events` は接続直後と更新時に、最新1件を SSE の `latest` イベント、一覧全体を `history` イベントで返します。ブラウザは切断時に再接続します。
 - `GET /healthz` は HTTP サーバーの生存確認用です。
-- 公式埋め込みプレイヤーのライブ用 URL `/{screen_id}/embeddedplayer/live` に `auto_play=true&default_mute=false` を指定します。これは配信者の現在のライブを表示する URL です。同じ配信者が次の枠を開始するなど、受信と再生の間に枠が変わると表示内容が変わる場合があります。
+- 公式埋め込みプレイヤーのライブ用 URL `/{screen_id}/embeddedplayer/live` に `auto_play=true` と、ミュート状態に応じた `default_mute` を指定します。これは配信者の現在のライブを表示する URL です。同じ配信者が次の枠を開始するなど、受信と再生の間に枠が変わると表示内容が変わる場合があります。
 
 [ツイキャス Realtime API](https://apiv2-doc.twitcasting.tv/#lives) · [ツイキャス公式の埋め込み案内](https://twitcasting.tv/twitcastinglive/communityshow/6557098)
 
