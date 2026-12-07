@@ -290,4 +290,52 @@ mod tests {
             assert_eq!(*latest.borrow(), expected);
         }
     }
+
+    #[test]
+    fn history_discards_oldest_entries_and_updates_repeated_ids() {
+        let input = FIXTURE.lines().nth(1).unwrap();
+        let mut batch: serde_json::Value = serde_json::from_str(input).unwrap();
+        let template = batch["movies"][0].clone();
+        let (history, _) = watch::channel(Vec::new());
+        for id in 1..=HISTORY_LIMIT + 1 {
+            let mut event = template.clone();
+            event["movie"]["id"] = id.to_string().into();
+            event["movie"]["created"] = (id as u64).into();
+            batch["movies"] = serde_json::json!([event]);
+            handle_text(&batch.to_string(), &history);
+        }
+        {
+            let retained = history.borrow();
+            assert_eq!(retained.len(), HISTORY_LIMIT);
+            assert_eq!(
+                retained.first().unwrap().id,
+                (HISTORY_LIMIT + 1).to_string()
+            );
+            assert_eq!(retained.last().unwrap().id, "2");
+        }
+
+        batch["movies"][0]["movie"]["id"] = "2".into();
+        batch["movies"][0]["movie"]["title"] = "Updated title".into();
+        handle_text(&batch.to_string(), &history);
+        let retained = history.borrow();
+        assert_eq!(retained.len(), HISTORY_LIMIT);
+        assert_eq!(retained[0].id, "2");
+        assert_eq!(retained[0].title, "Updated title");
+        assert_eq!(retained.iter().filter(|live| live.id == "2").count(), 1);
+        assert_eq!(retained.last().unwrap().id, "3");
+    }
+
+    #[test]
+    fn only_accepts_images_from_https_twitcasting_subdomains() {
+        let image = "https://imagegw02.twitcasting.tv/demo/avatar.png";
+        assert_eq!(image_url(image.into()).as_deref(), Some(image));
+        for invalid in [
+            "http://imagegw02.twitcasting.tv/demo/avatar.png",
+            "https://twitcasting.tv.example.com/demo/avatar.png",
+            "https://example.com@imagegw02.twitcasting.tv/demo/avatar.png",
+            "https://evil.example\\imagegw02.twitcasting.tv/demo/avatar.png",
+        ] {
+            assert!(image_url(invalid.into()).is_none(), "{invalid}");
+        }
+    }
 }

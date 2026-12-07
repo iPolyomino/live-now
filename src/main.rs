@@ -151,13 +151,8 @@ mod tests {
         drop(body);
 
         let response = api_events(State(latest)).await.into_response();
-        let frame_after_reconnect = response
-            .into_body()
-            .into_data_stream()
-            .next()
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(frame, frame_after_reconnect);
+        let mut reconnected = response.into_body().into_data_stream();
+        assert_eq!(frame, reconnected.next().await.unwrap().unwrap());
+        assert_eq!(history_frame, reconnected.next().await.unwrap().unwrap());
     }
 }

@@ -53,3 +53,9 @@ cargo test
 ```
 
 テストは外部APIに接続せず、`tests/fixtures/live_events.anonymized.jsonl` を使用します。実際の受信データから、挨拶、バッチ構造、使用するフィールドを残し、配信者・配信ID・タイトル・時刻などを架空の値に置き換えています。元の `tests/fixtures/live_events.jsonl` は Git の除外対象です。
+
+ブラウザテストは Node.js と Chrome または Chromium があれば実行できます。模擬の新着通知で自動切替、保存、ミュート、詳細表示をPC幅とスマートフォン幅で検証します。ブラウザの実行ファイルが既定の場所にない場合は `CHROME_BIN` にパスを指定してください。
+
+```sh
+node --test tests/browser.cjs
+```
