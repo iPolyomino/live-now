@@ -38,7 +38,7 @@ window.addEventListener('load', () => {
   const tick = (value) => { now = value; timerTick?.(); };
   try {
     require(id('saved-count').textContent === '1件', 'restore from storage');
-    require(id('mute-player').disabled && !id('waiting').hidden, 'waiting for first live');
+    require(id('mute-player').disabled && !id('waiting').hidden && id('playback-help').hidden, 'waiting for first live');
     source.onopen();
     require(id('connection-status').textContent === '接続済み', 'connected');
     source.onerror();
@@ -53,19 +53,21 @@ window.addEventListener('load', () => {
     require(id('live-viewers').textContent === '0 人' && !id('live-viewers').parentElement.hidden, 'zero viewers');
     require(id('live-tags').children.length === 1 && !id('live-tags').hidden, 'tags');
     require(id('broadcaster').textContent === 'Demo' && !id('broadcaster-avatar').hidden && id('broadcaster-avatar').src.endsWith('/fake.png'), 'watch avatar by name');
-    require(new URL(id('player').src).searchParams.get('default_mute') === 'false', 'initial live unmuted');
+    const embed = new URL(id('player').src);
+    require(embed.searchParams.get('auto_play') === 'true' && embed.searchParams.get('default_mute') === 'true', 'initial muted autoplay');
+    require(id('player').allow.includes('autoplay') && !id('playback-help').hidden, 'autoplay permission and manual playback hint');
     const mute = id('mute-player');
     for (const icon of mute.querySelectorAll('img')) {
       require(icon.complete && icon.naturalWidth === 24 && icon.naturalHeight === 24, 'SVG image decoded');
     }
     const isShown = (selector) => getComputedStyle(mute.querySelector(selector)).display !== 'none';
-    require(isShown('.sound-waves') && !isShown('.muted-mark'), 'sound icon');
-    mute.click();
     require(!isShown('.sound-waves') && isShown('.muted-mark'), 'muted icon');
-    require(mute.getAttribute('aria-pressed') === 'true' && new URL(id('player').src).searchParams.get('default_mute') === 'true', 'mute current');
+    require(mute.getAttribute('aria-pressed') === 'true', 'initial mute button state');
     mute.click();
+    require(isShown('.sound-waves') && !isShown('.muted-mark'), 'sound icon');
     require(mute.getAttribute('aria-pressed') === 'false' && new URL(id('player').src).searchParams.get('default_mute') === 'false', 'unmute current');
     mute.click();
+    require(mute.getAttribute('aria-pressed') === 'true' && new URL(id('player').src).searchParams.get('default_mute') === 'true', 'mute current');
     send(...Array.from({length: 40}, (_, i) => 41 - i));
     require(title() === 'Live 1', 'hold current video');
     const list = id('incoming-list');

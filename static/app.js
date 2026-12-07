@@ -18,7 +18,7 @@ const countFormat = new Intl.NumberFormat("ja-JP");
 
 let recentLives = [];
 let playing = null;
-let muted = false;
+let muted = true;
 let lastPlayedLatestId = null;
 let saved = readSaved();
 let deadline = 0;
@@ -177,6 +177,7 @@ function play(live) {
   byId("waiting").hidden = true;
   byId("details").hidden = false;
   player.hidden = false;
+  byId("playback-help").hidden = false;
   muteButton.disabled = false;
   loadPlayer(live);
   renderLists();
