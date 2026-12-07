@@ -15,6 +15,7 @@ const connectionStatus = byId("connection-status");
 const cardTemplate = byId("live-card");
 const startFormat = new Intl.DateTimeFormat("ja-JP", { dateStyle: "short", timeStyle: "short" });
 const countFormat = new Intl.NumberFormat("ja-JP");
+const isIPhone = navigator.platform === "iPhone" || /\biPhone\b/.test(navigator.userAgent);
 
 let recentLives = [];
 let playing = null;
@@ -177,7 +178,7 @@ function play(live) {
   byId("waiting").hidden = true;
   byId("details").hidden = false;
   player.hidden = false;
-  byId("playback-help").hidden = false;
+  byId("playback-help").hidden = !isIPhone;
   muteButton.disabled = false;
   loadPlayer(live);
   renderLists();

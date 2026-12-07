@@ -55,7 +55,8 @@ window.addEventListener('load', () => {
     require(id('broadcaster').textContent === 'Demo' && !id('broadcaster-avatar').hidden && id('broadcaster-avatar').src.endsWith('/fake.png'), 'watch avatar by name');
     const embed = new URL(id('player').src);
     require(embed.searchParams.get('auto_play') === 'true' && embed.searchParams.get('default_mute') === 'true', 'initial muted autoplay');
-    require(id('player').allow.includes('autoplay') && !id('playback-help').hidden, 'autoplay permission and manual playback hint');
+    require(id('player').allow.includes('autoplay'), 'autoplay permission');
+    require(id('playback-help').hidden === !navigator.userAgent.includes('iPhone'), 'manual playback hint only on iPhone');
     const mute = id('mute-player');
     for (const icon of mute.querySelectorAll('img')) {
       require(icon.complete && icon.naturalWidth === 24 && icon.naturalHeight === 24, 'SVG image decoded');
@@ -155,14 +156,20 @@ test('Live Now in Chrome', async (t) => {
     server.listen(0, '127.0.0.1', resolve);
   });
 
-  for (const width of [1440, 500]) {
-    await t.test(`viewport ${width}px`, async (subtest) => {
+  const devices = [
+    { name: 'desktop', width: 1440 },
+    { name: 'Android', width: 500, userAgent: 'Mozilla/5.0 (Linux; Android 15) Mobile' },
+    { name: 'iPhone', width: 500, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile' },
+  ];
+  for (const { name, width, userAgent } of devices) {
+    await t.test(`${name} viewport ${width}px`, async (subtest) => {
       const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'live-now-chrome-'));
       subtest.after(() => fs.rm(profile, { recursive: true, force: true }));
       const { stdout } = await run(chrome, [
         '--headless', '--disable-background-networking', '--no-first-run', '--no-default-browser-check',
         '--host-resolver-rules=MAP *.twitcasting.tv ~NOTFOUND, MAP twitcasting.tv ~NOTFOUND',
         '--user-data-dir=' + profile, '--window-size=' + width + ',850', '--dump-dom',
+        ...(userAgent ? ['--user-agent=' + userAgent] : []),
         'http://127.0.0.1:' + server.address().port,
       ], { timeout: 30_000, maxBuffer: 2 * 1024 * 1024 });
       const result = stdout.match(/<body data-result="([^"]+)"/)?.[1];
