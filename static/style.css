@@ -143,6 +143,7 @@ h2 { font-size: 1.125rem; overflow-wrap: anywhere; }
   --active: #303e56;
 }
 
+.beer.dark.control-button { background-color: transparent; }
 .control-button > button { min-height: 44px; }
 .control-button > button:focus-visible { outline: 2px solid var(--accent); }
 
