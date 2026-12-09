@@ -58,15 +58,22 @@ function liveTitle(live) {
   return live.title || "ライブ配信";
 }
 
-function setImage(image, source) {
-  if (image.getAttribute("src") === source) return;
-  image.hidden = true;
-  image.removeAttribute("src");
-  if (typeof source === "string" && /^https:\/\/[a-z\d.-]+\.twitcasting\.tv\//i.test(source)) {
-    image.onerror = () => { image.hidden = true; };
-    image.hidden = false;
-    image.src = source;
+function setImage(container, source, { avatar = false, lazy = false } = {}) {
+  const current = container.firstElementChild;
+  if (current?.getAttribute("src") === source) return;
+  if (typeof source !== "string" || !/^https:\/\/[a-z\d.-]+\.twitcasting\.tv\//i.test(source)) {
+    current?.remove();
+    return;
   }
+
+  const image = document.createElement("img");
+  image.alt = "";
+  image.referrerPolicy = "no-referrer";
+  if (avatar) image.className = "avatar";
+  if (lazy) image.loading = "lazy";
+  image.onerror = () => { image.hidden = true; };
+  image.src = source;
+  container.replaceChildren(image);
 }
 
 function renderList(name, lives) {
@@ -91,9 +98,9 @@ function renderList(name, lives) {
       resetTimer();
     };
     card.querySelector(".card-title").textContent = liveTitle(live);
-    card.querySelector(".card-byline span").textContent = live.broadcaster_name;
-    setImage(card.querySelector(".thumbnail img"), live.thumbnail);
-    setImage(card.querySelector(".avatar"), live.avatar);
+    card.querySelector(".card-byline > span:last-child").textContent = live.broadcaster_name;
+    setImage(card.querySelector(".thumbnail"), live.thumbnail, { lazy: true });
+    setImage(card.querySelector(".card-avatar"), live.avatar, { avatar: true, lazy: true });
     const save = card.querySelector(".save-live");
     const marked = isSaved(live);
     save.textContent = marked ? "★" : "☆";
@@ -135,7 +142,7 @@ function renderLists() {
 function renderDetails(live) {
   byId("live-title").textContent = liveTitle(live);
   byId("broadcaster").textContent = live.broadcaster_name;
-  setImage(byId("broadcaster-avatar"), live.avatar);
+  setImage(byId("broadcaster-avatar"), live.avatar, { avatar: true });
   const subtitle = typeof live.subtitle === "string" ? live.subtitle.trim() : "";
   const comment = typeof live.last_owner_comment === "string" ? live.last_owner_comment.trim() : "";
   const subtitleElement = byId("live-subtitle");

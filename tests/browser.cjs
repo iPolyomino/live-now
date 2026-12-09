@@ -44,6 +44,11 @@ window.addEventListener('load', () => {
   try {
     require(id('saved-count').textContent === '1件', 'restore from storage');
     require(id('mute-player').disabled && !id('waiting').hidden && id('playback-help').hidden, 'waiting for first live');
+    const controls = id('interval').closest('[role="group"]');
+    require(controls?.getAttribute('aria-label') === '切替設定', 'named switch controls group');
+    for (const control of ['auto-switch', 'interval', 'progress']) {
+      require(id(control).labels[0]?.textContent.trim(), 'label for ' + control);
+    }
     source.onopen();
     require(id('connection-status').textContent === '接続済み', 'connected');
     source.onerror();
@@ -62,7 +67,7 @@ window.addEventListener('load', () => {
     require(id('live-subtitle').textContent === 'Test subtitle' && !id('live-subtitle').hidden, 'subtitle');
     require(id('live-viewers').textContent === '0 人' && !id('live-viewers').parentElement.hidden, 'zero viewers');
     require(id('live-tags').children.length === 1 && !id('live-tags').hidden, 'tags');
-    require(id('broadcaster').textContent === 'Demo' && !id('broadcaster-avatar').hidden && id('broadcaster-avatar').src.endsWith('/fake.png'), 'watch avatar by name');
+    require(id('broadcaster').textContent === 'Demo' && id('broadcaster-avatar').querySelector('img')?.src.endsWith('/fake.png'), 'watch avatar by name');
     const embed = new URL(id('player').src);
     require(embed.searchParams.get('auto_play') === 'true' && embed.searchParams.get('default_mute') === 'true', 'initial muted autoplay');
     require(id('player').allow.includes('autoplay'), 'autoplay permission');
@@ -106,7 +111,7 @@ window.addEventListener('load', () => {
     tick(30000);
     require(id('progress').value === id('progress').max && title() === 'Live 42', 'progress at max switches to newest');
     require(new URL(id('player').src).searchParams.get('default_mute') === 'true', 'mute carries over to next live');
-    require(id('broadcaster-avatar').hidden && !id('broadcaster-avatar').hasAttribute('src'), 'hide missing watch avatar');
+    require(!id('broadcaster-avatar').querySelector('img'), 'hide missing watch avatar');
     require(id('live-subtitle').hidden && id('live-tags').hidden, 'clear previous details after switch');
     id('save-current').click();
     require(id('saved-count').textContent === '2件' && JSON.parse(localStorage.getItem('live-now:saved'))[0].id === '42', 'save current');
@@ -115,6 +120,11 @@ window.addEventListener('load', () => {
     id('auto-switch').click();
     require(timerTick === null && id('countdown').textContent === '自動切替オフ', 'stop automatic switching');
     send(43, 42, 41);
+    const next = id('next');
+    next.focus({ preventScroll: true });
+    require(document.activeElement === next && next.matches(':focus-visible'), 'latest live button can receive visible focus');
+    require(getComputedStyle(next).outlineStyle === 'solid', 'latest live button focus outline');
+    require(getComputedStyle(next.parentElement).backgroundColor === 'rgba(0, 0, 0, 0)', 'transparent button wrapper');
     id('next').click();
     require(title() === 'Live 43', 'manual switch');
     list.querySelectorAll('.open-live')[1].click();

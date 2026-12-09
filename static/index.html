@@ -24,16 +24,18 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <main>
-    <header class="beer dark page-header">
-      <nav class="toolbar" aria-label="メインナビゲーション">
+  <header class="page-header">
+    <div class="beer dark header-bar">
+      <div class="header-content">
         <h1><a href="#workspace">Live Now</a></h1>
         <p id="connection" role="status" data-state="connecting">
           新着ライブ自動更新：<span id="connection-status">接続中</span>
         </p>
-      </nav>
-    </header>
+      </div>
+    </div>
+  </header>
 
+  <main>
     <div class="workspace" id="workspace">
       <section class="watch" aria-label="ライブプレイヤー">
         <div class="player">
@@ -50,7 +52,7 @@
           <div class="beer dark switch-progress">
             <progress id="progress" class="large" value="0" max="30" aria-describedby="countdown"></progress>
           </div>
-          <div class="controls" aria-label="切替設定">
+          <div class="controls" role="group" aria-label="切替設定">
             <label><input id="auto-switch" type="checkbox" checked> 自動切替</label>
             <label>切替間隔
               <select id="interval">
@@ -60,7 +62,9 @@
                 <option value="180">180秒</option>
               </select>
             </label>
-            <span class="beer dark control-button"><button id="next" type="button" disabled>最新ライブへ</button></span>
+            <span class="beer dark control-button">
+              <button id="next" type="button" disabled>最新ライブへ</button>
+            </span>
             <button id="mute-player" type="button" aria-label="ミュート" aria-pressed="true" title="ミュート切替（プレイヤーを再読み込み）" hidden disabled>
               <img class="sound-waves" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23a3caff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M11%205%206%209H3v6h3l5%204z%22/%3E%3Cpath%20d%3D%22M15%209a4%204%200%200%201%200%206m3-9a8%208%200%200%201%200%2012%22/%3E%3C/svg%3E" width="24" height="24" alt="">
               <img class="muted-mark" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23ffd784%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M11%205%206%209H3v6h3l5%204z%22/%3E%3Cpath%20d%3D%22m16%209%206%206m0-6-6%206%22/%3E%3C/svg%3E" width="24" height="24" alt="">
@@ -70,22 +74,31 @@
 
         <div class="details" id="details" hidden>
           <div class="live-heading">
-            <h2 id="live-title"></h2>
+            <h2 id="live-title">ライブ配信</h2>
             <div class="live-actions">
-              <a id="official-link" target="_blank" rel="noopener noreferrer">ツイキャスで開く ↗</a>
+              <a id="official-link" href="https://twitcasting.tv/" target="_blank" rel="noopener noreferrer">ツイキャスで開く ↗</a>
               <button id="save-current" class="save-live" type="button" aria-label="Favorite" title="Favorite" aria-pressed="false">☆</button>
             </div>
           </div>
           <p class="live-broadcaster">
-            <img id="broadcaster-avatar" class="avatar" alt="" width="28" height="28" referrerpolicy="no-referrer" hidden>
+            <span id="broadcaster-avatar"></span>
             <span id="broadcaster"></span>
           </p>
           <p id="live-subtitle" class="live-subtitle" hidden></p>
           <p id="owner-comment" class="owner-comment" hidden></p>
           <dl class="live-facts" aria-label="配信情報">
-            <div hidden><dt>配信開始</dt><dd id="live-start"></dd></div>
-            <div hidden><dt>同時視聴（受信時）</dt><dd id="live-viewers"></dd></div>
-            <div hidden><dt>コメント（受信時）</dt><dd id="live-comments"></dd></div>
+            <div hidden>
+              <dt>配信開始</dt>
+              <dd id="live-start"></dd>
+            </div>
+            <div hidden>
+              <dt>同時視聴（受信時）</dt>
+              <dd id="live-viewers"></dd>
+            </div>
+            <div hidden>
+              <dt>コメント（受信時）</dt>
+              <dd id="live-comments"></dd>
+            </div>
           </dl>
           <ul id="live-tags" class="live-tags" aria-label="配信タグ" hidden></ul>
         </div>
@@ -114,10 +127,13 @@
     <template id="live-card">
       <li class="live-card">
         <button class="open-live" type="button">
-          <span class="thumbnail"><img alt="" loading="lazy" referrerpolicy="no-referrer" hidden></span>
+          <span class="thumbnail"></span>
           <span class="card-copy">
             <span class="card-title"></span>
-            <span class="card-byline"><img class="avatar" alt="" loading="lazy" referrerpolicy="no-referrer" hidden><span></span></span>
+            <span class="card-byline">
+              <span class="card-avatar"></span>
+              <span></span>
+            </span>
           </span>
         </button>
         <button class="save-live" type="button" title="Favorite" aria-pressed="false">☆</button>
