@@ -20,7 +20,7 @@ const isIOS = /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)
 
 let recentLives = [];
 let playing = null;
-let muted = true;
+let muted = false;
 let lastPlayedLatestId = null;
 let saved = readSaved();
 let deadline = 0;
@@ -195,7 +195,7 @@ function play(live) {
   byId("waiting").hidden = true;
   byId("details").hidden = false;
   player.hidden = false;
-  byId("playback-help").hidden = !isIOS;
+  byId("playback-help").hidden = false;
   muteButton.hidden = isIOS;
   muteButton.disabled = isIOS;
   loadPlayer(live);
